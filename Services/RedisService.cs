@@ -72,6 +72,167 @@ namespace RedisHelper
             return redisDatabase.KeyTimeToLive(key);
         }
 
+        public string GetShard(string key)
+        {
+            var slot = redisConnection.HashSlot(key);
+            var endpoint = redisDatabase.IdentifyEndpoint(key);
+
+            return endpoint == null
+                ? $"unknown (slot {slot})"
+                : $"{endpoint} (slot {slot})";
+        }
+
+        public int GetHashSlot(string key)
+        {
+            return redisConnection.HashSlot(key);
+        }
+
+        /// <summary>
+        /// The portion of the key Redis actually hashes: the contents of the first non-empty {hash tag}, otherwise the whole key.
+        /// </summary>
+        public static string GetHashedPortion(string key)
+        {
+            var open = key.IndexOf('{');
+
+            if (open > -1)
+            {
+                var close = key.IndexOf('}', open + 1);
+
+                if (close > open + 1)
+                {
+                    return key.Substring(open + 1, close - open - 1);
+                }
+            }
+
+            return key;
+        }
+
+        /// <summary>
+        /// One entry per primary shard: endpoint, owned slot ranges and key count. Works for keys that don't exist yet,
+        /// since placement only depends on the key's hash slot.
+        /// </summary>
+        public List<ShardInfo> GetShards()
+        {
+            var shards = new List<ShardInfo>();
+
+            foreach (var server in GetServers())
+            {
+                // The cached topology doesn't need admin mode; CLUSTER NODES does, so it's only a fallback.
+                var config = server.ClusterConfiguration;
+
+                if (config == null)
+                {
+                    try
+                    {
+                        config = server.ClusterNodes();
+                    }
+                    catch (Exception ex) when (ex is RedisServerException || ex is RedisCommandException)
+                    {
+                        // Not a cluster (or admin mode is off): treat as a single node owning every slot.
+                    }
+                }
+
+                var self = config?.Nodes.FirstOrDefault(n => n.IsMyself)
+                    ?? config?.Nodes.FirstOrDefault(n => Equals(n.EndPoint, server.EndPoint));
+                var ranges = self == null
+                    ? new List<KeyValuePair<int, int>> { new KeyValuePair<int, int>(0, 16383) }
+                    : self.Slots.Select(s => new KeyValuePair<int, int>(s.From, s.To)).ToList();
+
+                shards.Add(new ShardInfo(server.EndPoint.ToString(), self?.NodeId, ranges, server.DatabaseSize(0)));
+            }
+
+            return shards
+                .OrderBy(s => s.SlotRanges.Count > 0 ? s.SlotRanges.Min(r => r.Key) : int.MaxValue)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Creates keysPerShard keys on every shard. Each key gets its own {hash tag}; candidate tags are hashed locally
+        /// until every shard has enough, so nothing is written unless all shards can be covered.
+        /// </summary>
+        public List<ShardTestKey> CreateShardTestKeys(string prefix, int keysPerShard, TimeSpan? ttl)
+        {
+            ValidateTestKeyPrefix(prefix);
+
+            var shards = GetShards().Where(s => s.SlotCount > 0).ToList();
+
+            if (shards.Count == 0)
+            {
+                throw new Exception("No shards found.");
+            }
+
+            const int maxAttempts = 1000000;
+            var delimiter = TestKeyDelimiter;
+            var counts = shards.ToDictionary(s => s, s => 0);
+            var keys = new List<ShardTestKey>();
+
+            for (var attempt = 0; attempt < maxAttempts && counts.Values.Any(c => c < keysPerShard); attempt++)
+            {
+                var key = $"{prefix}{delimiter}{{t{attempt}}}{delimiter}test";
+                var slot = GetHashSlot(key);
+                var shard = shards.FirstOrDefault(s => s.OwnsSlot(slot));
+
+                if (shard == null || counts[shard] >= keysPerShard)
+                {
+                    continue;
+                }
+
+                counts[shard]++;
+                keys.Add(new ShardTestKey(key, slot, shard));
+            }
+
+            if (counts.Values.Any(c => c < keysPerShard))
+            {
+                throw new Exception("Could not generate keys for every shard. Nothing was written.");
+            }
+
+            foreach (var testKey in keys)
+            {
+                redisDatabase.StringSet(testKey.Key, "test", ttl);
+            }
+
+            return keys;
+        }
+
+        /// <summary>
+        /// Deletes every key under the test prefix on every shard. Keys are deleted individually because
+        /// multi-key deletes fail across slots in a cluster.
+        /// </summary>
+        public int DeleteShardTestKeys(string prefix)
+        {
+            ValidateTestKeyPrefix(prefix);
+
+            const int batchSize = 500;
+            var deleted = 0;
+
+            foreach (var server in GetServers())
+            {
+                var keys = server.Keys(0, $"{prefix}{TestKeyDelimiter}*", keyScanCount).ToList();
+
+                for (var i = 0; i < keys.Count; i += batchSize)
+                {
+                    var batch = redisDatabase.CreateBatch();
+                    var tasks = keys.Skip(i).Take(batchSize).Select(k => batch.KeyDeleteAsync(k)).ToList();
+
+                    batch.Execute();
+                    Task.WaitAll(tasks.Cast<Task>().ToArray());
+                    deleted += tasks.Count(t => t.Result);
+                }
+            }
+
+            return deleted;
+        }
+
+        private string TestKeyDelimiter => string.IsNullOrEmpty(cacheKeyDelimiter) ? ":" : cacheKeyDelimiter;
+
+        private static void ValidateTestKeyPrefix(string prefix)
+        {
+            if (string.IsNullOrWhiteSpace(prefix) || prefix.IndexOfAny(new[] { '{', '}', '*', '?', '[', ']', '\\' }) > -1)
+            {
+                throw new Exception("Test key prefix is required and cannot contain { } * ? [ ] \\");
+            }
+        }
+
         public void Set(string key, string value)
         {
             redisDatabase.StringSet(key, value);

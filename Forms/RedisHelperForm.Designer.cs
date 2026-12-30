@@ -48,6 +48,7 @@ namespace RedisHelper
             this.getPrefixesButton = new System.Windows.Forms.Button();
             this.createTestKeysButton = new System.Windows.Forms.Button();
             this.migrateButton = new System.Windows.Forms.Button();
+            this.shardToolsButton = new System.Windows.Forms.Button();
             this.helpCardOuter = new System.Windows.Forms.Panel();
             this.helpCardInner = new System.Windows.Forms.Panel();
             this.helpLabel = new System.Windows.Forms.Label();
@@ -126,6 +127,7 @@ namespace RedisHelper
             this.controlsCardInner.Controls.Add(this.getPrefixesButton);
             this.controlsCardInner.Controls.Add(this.createTestKeysButton);
             this.controlsCardInner.Controls.Add(this.migrateButton);
+            this.controlsCardInner.Controls.Add(this.shardToolsButton);
             this.controlsCardInner.Dock = System.Windows.Forms.DockStyle.Fill;
             this.controlsCardInner.Location = new System.Drawing.Point(1, 1);
             this.controlsCardInner.Name = "controlsCardInner";
@@ -340,7 +342,23 @@ namespace RedisHelper
             this.migrateButton.Text = "MIGRATE";
             this.migrateButton.UseVisualStyleBackColor = false;
             this.migrateButton.Click += new System.EventHandler(this.migrateButton_Click);
-            // 
+            //
+            // shardToolsButton
+            //
+            this.shardToolsButton.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(240)))), ((int)(((byte)(241)))), ((int)(((byte)(243)))));
+            this.shardToolsButton.FlatAppearance.BorderSize = 0;
+            this.shardToolsButton.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(228)))), ((int)(((byte)(230)))), ((int)(((byte)(234)))));
+            this.shardToolsButton.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.shardToolsButton.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
+            this.shardToolsButton.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(55)))), ((int)(((byte)(65)))), ((int)(((byte)(81)))));
+            this.shardToolsButton.Location = new System.Drawing.Point(672, 14);
+            this.shardToolsButton.Name = "shardToolsButton";
+            this.shardToolsButton.Size = new System.Drawing.Size(130, 30);
+            this.shardToolsButton.TabIndex = 28;
+            this.shardToolsButton.Text = "SHARD TOOLS";
+            this.shardToolsButton.UseVisualStyleBackColor = false;
+            this.shardToolsButton.Click += new System.EventHandler(this.shardToolsButton_Click);
+            //
             // helpCardOuter
             // 
             this.helpCardOuter.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(226)))), ((int)(((byte)(228)))), ((int)(((byte)(233)))));
@@ -666,6 +684,7 @@ namespace RedisHelper
         private System.Windows.Forms.Label cacheKeyDelimiterLabel;
         private System.Windows.Forms.Button delMultiButton;
         private System.Windows.Forms.Button migrateButton;
+        private System.Windows.Forms.Button shardToolsButton;
         private System.Windows.Forms.Button createTestKeysButton;
         private System.Windows.Forms.DataGridView resultsDataGridView;
         private System.Windows.Forms.SplitContainer resultsSplitContainer;

@@ -94,6 +94,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Entities\MigrationResult.cs" />
+    <Compile Include="Entities\ShardInfo.cs" />
+    <Compile Include="Forms\ShardToolsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Forms\RedisHelperForm.cs">
       <SubType>Form</SubType>
     </Compile>
