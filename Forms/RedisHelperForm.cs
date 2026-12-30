@@ -275,6 +275,30 @@ namespace RedisHelper
             }
         }
 
+        private void shardToolsButton_Click(object sender, EventArgs e)
+        {
+            hideErrorMessage();
+
+            if (redisService == null)
+            {
+                showErrorMessage("Redis is not connected.");
+                return;
+            }
+
+            var defaultPrefix = ConfigurationManager.AppSettings["shardTestKeyPrefix"];
+
+            if (string.IsNullOrWhiteSpace(defaultPrefix))
+            {
+                defaultPrefix = $"{getCachePartitionKey()}redis-helper-shard-test";
+            }
+
+            using (var shardToolsForm = new ShardToolsForm(redisService, defaultPrefix))
+            {
+                shardToolsForm.Icon = Icon;
+                shardToolsForm.ShowDialog(this);
+            }
+        }
+
         private void createTestKeysButton_Click(object sender, EventArgs e)
         {
             hideErrorMessage();
@@ -356,7 +380,7 @@ namespace RedisHelper
                 showErrorMessage(ex.Message);
             }
 
-            // Get TTL
+            // Get TTL and shard
             try
             {
                 var ttl = "None";
@@ -367,7 +391,7 @@ namespace RedisHelper
                     ttl = $"{keyTtl.Value.TotalSeconds} seconds";
                 }
 
-                showKeyTtlLabel(ttl);
+                showKeyTtlLabel($"{ttl}   Shard: {redisService.GetShard(key)}");
             }
             catch (Exception ex)
             {
